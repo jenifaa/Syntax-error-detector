@@ -1,0 +1,25 @@
+# Compiled executable files
+*.exe
+*.out
+*.o
+*.obj
+*.a
+
+# Debug and build output
+build/
+bin/
+dist/
+debug/
+
+# VS Code local settings
+.vscode/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.log
+*.bak
