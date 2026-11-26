@@ -1,0 +1,8 @@
+int age
+int age;
+age = 10 + ;
+marks = 90;
+age = 20 @ 5;
+int salary;
+salary = 20.5;
+print(age;

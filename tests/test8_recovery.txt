@@ -1,0 +1,5 @@
+int age;
+age = 10 + ;
+int marks;
+marks = 90;
+print(marks);

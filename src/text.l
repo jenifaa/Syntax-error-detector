@@ -1,15 +1,21 @@
-
 %option noyywrap
 %option yylineno
+%option never-interactive
 
 %{
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "error.h"
 #include "parser.hpp"
 
-int lexical_errors = 0;
+/* Flex 2.5.x may still declare these; silence unused-function warnings. */
+#ifdef YY_NO_UNPUT
+#endif
 %}
+
+DIGIT    [0-9]
+LETTER   [a-zA-Z_]
 
 %%
 
@@ -17,36 +23,49 @@ int lexical_errors = 0;
 "float"     { return FLOAT; }
 "print"     { return PRINT; }
 
-[0-9]+"."[0-9]+ {
+"//".*      { /* Ignore the rest of a single-line comment. */ }
+
+[ \t\r]+    { /* Ignore spaces, tabs, and Windows CR characters. */ }
+
+\n          { /* Flex updates yylineno automatically. */ }
+
+{DIGIT}+"."{DIGIT}+("."{DIGIT}+)+ {
+    /* Example: 12.5.6  -> more than one decimal point */
+    report_error(ERR_LEXICAL, yylineno, "Invalid numeric literal", yytext);
+    return INVALID;
+}
+
+{DIGIT}+"."{DIGIT}*{LETTER}({LETTER}|{DIGIT})* {
+    report_error(ERR_LEXICAL, yylineno, "Invalid numeric literal", yytext);
+    return INVALID;
+}
+
+{DIGIT}+{LETTER}({LETTER}|{DIGIT})* {
+    /* Example: 9abc  -> digits glued to letters */
+    report_error(ERR_LEXICAL, yylineno, "Invalid identifier", yytext);
+    return INVALID;
+}
+
+{DIGIT}+"."{DIGIT}+ {
+    yylval.expr.type = TYPE_FLOAT;
+    yylval.expr.is_zero = (atof(yytext) == 0.0) ? 1 : 0;
     return FLOAT_LITERAL;
 }
 
-[0-9]+ {
+{DIGIT}+ {
+    yylval.expr.type = TYPE_INT;
+    yylval.expr.is_zero = (atoi(yytext) == 0) ? 1 : 0;
     return INTEGER_LITERAL;
 }
 
-[a-zA-Z_][a-zA-Z0-9_]* {
+{LETTER}({LETTER}|{DIGIT})* {
     yylval.text = (char *)malloc(yyleng + 1);
-
     if (!yylval.text) {
         fprintf(stderr, "Memory allocation failed.\n");
         exit(1);
     }
-
     strcpy(yylval.text, yytext);
     return IDENTIFIER;
-}
-
-"//".* {
-    /* Ignore single-line comments */
-}
-
-[ \t\r]+ {
-    /* Ignore spaces and tabs */
-}
-
-\n {
-    /* Line numbers handled by Flex */
 }
 
 "+"     { return '+'; }
@@ -59,10 +78,11 @@ int lexical_errors = 0;
 ")"     { return ')'; }
 
 . {
-    printf("Lexical Error [Line %d]: Invalid character '%s'\n",
-           yylineno, yytext);
-
-    lexical_errors++;
+    /*
+     * Return INVALID so the parser can accept it inside an expression
+     * (for example: age = 20 @ 5;) without adding a second syntax error.
+     */
+    report_error(ERR_LEXICAL, yylineno, "Invalid character", yytext);
     return INVALID;
 }
 

@@ -1,0 +1,8 @@
+int age;
+float salary;
+
+age = 25;
+salary = 25000.50;
+
+print(age);
+print(salary);

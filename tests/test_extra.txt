@@ -1,0 +1,10 @@
+// Extra checks: comments, mixed types, division by zero, bad number
+int a;
+float b;
+int a;
+
+b = 1;
+a = 8 / 0;
+int value;
+value = 12.5.6;
+print(a

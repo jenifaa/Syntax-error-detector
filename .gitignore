@@ -23,3 +23,6 @@ desktop.ini
 *.tmp
 *.log
 *.bak
+
+# Bison debug dump if generated outside build/
+*.output
