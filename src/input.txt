@@ -1,1 +1,14 @@
-5
+
+int age;
+float salary;
+int marks;
+
+// Valid assignments
+age = 25;
+salary = 25000.50;
+marks = 90;
+
+// Print statements
+print(age);
+print(salary);
+print(marks);
