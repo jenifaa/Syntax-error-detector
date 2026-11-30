@@ -1,69 +1,156 @@
-import Image from "next/image";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+"use client";
+
+import { useState } from "react";
+import type { Report } from "@/lib/parseReport";
+
+const SAMPLES: Record<string, string> = {
+  "Valid program": `int age;
+float salary;
+age = 20;
+salary = 1500.5;
+print(age);
+print(age + 10);`,
+  "Error recovery": `int age;
+age = 10 + ;
+int marks;
+marks = 90;
+print(marks);`,
+  "Semantic errors": `int age;
+int age;
+marks = 90;
+age = 5.5;`,
+  "Invalid character": `int age;
+age = 20 @ 5;`,
+};
+
+const COLORS = {
+  lexical: "bg-amber-100 text-amber-800 border-amber-300",
+  syntax: "bg-red-100 text-red-800 border-red-300",
+  semantic: "bg-violet-100 text-violet-800 border-violet-300",
+};
 
 export default function Home() {
+  const [code, setCode] = useState(SAMPLES["Error recovery"]);
+  const [report, setReport] = useState<Report | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function analyze() {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Request failed");
+      setReport(data);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const errorLines = new Set(report?.diagnostics.map((d) => d.line));
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <main className="mx-auto max-w-6xl p-6 space-y-6">
+      <header>
+        <h1 className="text-3xl font-bold">Compiler Error Detector</h1>
+        <p className="text-slate-500">
+          Lexical, syntax and semantic analysis with error recovery (Flex + Bison).
+        </p>
+      </header>
+
+      <div className="flex flex-wrap gap-2">
+        {Object.keys(SAMPLES).map((name) => (
+          <button
+            key={name}
+            onClick={() => setCode(SAMPLES[name])}
+            className="rounded-full border px-3 py-1 text-sm hover:bg-slate-100"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+            {name}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Editor with line numbers */}
+        <section className="rounded-xl border bg-slate-950 text-slate-100 overflow-hidden">
+          <div className="flex font-mono text-sm leading-6">
+            <div className="select-none py-3 text-right text-slate-500 bg-slate-900">
+              {code.split("\n").map((_, i) => (
+                <div
+                  key={i}
+                  className={`px-3 ${errorLines.has(i + 1) ? "bg-red-900/60 text-red-300" : ""}`}
+                >
+                  {i + 1}
+                </div>
+              ))}
+            </div>
+            <textarea
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              spellCheck={false}
+              wrap="off"
+              rows={Math.max(12, code.split("\n").length)}
+              className="flex-1 resize-none bg-transparent py-3 px-3 outline-none overflow-x-auto"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+          </div>
+        </section>
+
+        {/* Results */}
+        <section className="space-y-4">
+          <button
+            onClick={analyze}
+            disabled={loading}
+            className="w-full rounded-lg bg-indigo-600 py-3 font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
           >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            {loading ? "Analyzing…" : "Analyze"}
+          </button>
+
+          {error && <p className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
+
+          {report && (
+            <>
+              <div className="grid grid-cols-4 gap-2 text-center">
+                {(["lexical", "syntax", "semantic", "total"] as const).map((k) => (
+                  <div key={k} className="rounded-lg border p-3">
+                    <div className="text-2xl font-bold">{report.counts[k]}</div>
+                    <div className="text-xs uppercase text-slate-500">{k}</div>
+                  </div>
+                ))}
+              </div>
+
+              {report.valid ? (
+                <p className="rounded-lg bg-green-50 p-3 text-green-700">
+                  Program is valid. No errors found!
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {report.diagnostics.map((d, i) => (
+                    <li key={i} className={`rounded-lg border p-3 text-sm ${COLORS[d.kind]}`}>
+                      <span className="font-semibold uppercase">{d.kind}</span> · line {d.line}
+                      <div className="font-mono">{d.message}</div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <details>
+                <summary className="cursor-pointer text-sm text-slate-500">Raw report</summary>
+                <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-100 p-3 text-xs">
+                  {report.raw}
+                </pre>
+              </details>
+            </>
+          )}
+        </section>
+      </div>
+    </main>
   );
 }
