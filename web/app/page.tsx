@@ -70,7 +70,11 @@ export default function Home() {
         {Object.keys(SAMPLES).map((name) => (
           <button
             key={name}
-            onClick={() => setCode(SAMPLES[name])}
+            onClick={() => {
+              setCode(SAMPLES[name]);
+              setReport(null);
+              setError("");
+            }}
             className="rounded-full border px-3 py-1 text-sm hover:bg-slate-100"
           >
             {name}
@@ -131,14 +135,28 @@ export default function Home() {
                   Program is valid. No errors found!
                 </p>
               ) : (
-                <ul className="space-y-2">
-                  {report.diagnostics.map((d, i) => (
-                    <li key={i} className={`rounded-lg border p-3 text-sm ${COLORS[d.kind]}`}>
-                      <span className="font-semibold uppercase">{d.kind}</span> · line {d.line}
-                      <div className="font-mono">{d.message}</div>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <ul className="space-y-2">
+                    {report.diagnostics.map((d, i) => (
+                      <li key={i} className={`rounded-lg border p-3 text-sm ${COLORS[d.kind]}`}>
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold uppercase">{d.kind} error</span>
+                          <span className="font-mono text-xs">line {d.line}</span>
+                        </div>
+                        <div className="mt-1">{d.description}</div>
+                        {d.token && (
+                          <code className="mt-1 inline-block rounded bg-white/60 px-1.5 py-0.5 text-xs">
+                            token: {d.token}
+                          </code>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-slate-500">
+                    Note: a syntax error is reported where the parser notices it, which can be
+                    the line after the actual mistake (e.g. a missing semicolon).
+                  </p>
+                </>
               )}
 
               <details>
