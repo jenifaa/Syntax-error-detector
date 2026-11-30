@@ -26,3 +26,5 @@ desktop.ini
 
 # Bison debug dump if generated outside build/
 *.output
+
+node_modules
