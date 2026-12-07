@@ -7,15 +7,14 @@
 extern "C" {
 #endif
 
-/* Error categories used in every report line. */
 #define ERR_LEXICAL  0
 #define ERR_SYNTAX   1
 #define ERR_SEMANTIC 2
 
-/* Simple type codes stored in the symbol table and expressions. */
-#define TYPE_ERROR 0
-#define TYPE_INT   1
-#define TYPE_FLOAT 2
+#define TYPE_ERROR  0
+#define TYPE_INT    1
+#define TYPE_FLOAT  2
+#define TYPE_STRING 3
 
 void set_report_file(FILE *file);
 void report_error(int category, int line, const char *description, const char *token);

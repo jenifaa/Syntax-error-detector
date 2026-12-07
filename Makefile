@@ -12,7 +12,7 @@ OUTPUT = output
 
 TARGET = $(BUILD)/compiler.exe
 
-.PHONY: all run clean dirs
+.PHONY: all run test clean dirs
 
 all: $(TARGET)
 
@@ -23,7 +23,7 @@ dirs:
 $(BUILD)/parser.cpp: $(SRC)/parser.y
 	-$(MAKE) dirs
 	$(BISON) -d -o $(BUILD)/parser.cpp $(SRC)/parser.y
-	@if [ -f $(BUILD)/parser.h ] && [ ! -f $(BUILD)/parser.hpp ]; then cp $(BUILD)/parser.h $(BUILD)/parser.hpp; fi
+	@if [ -f $(BUILD)/parser.h ]; then cp $(BUILD)/parser.h $(BUILD)/parser.hpp; fi
 
 $(BUILD)/lexer.cpp: $(SRC)/text.l $(BUILD)/parser.cpp
 	$(FLEX) -o $(BUILD)/lexer.cpp $(SRC)/text.l
@@ -36,14 +36,19 @@ run: $(TARGET)
 	$(TARGET) $(SRC)/input.txt
 
 test: $(TARGET)
-	$(TARGET) tests/test1_valid.txt
-	$(TARGET) tests/test2_duplicate.txt
-	$(TARGET) tests/test3_undeclared.txt
-	$(TARGET) tests/test4_missing_semicolon.txt
-	$(TARGET) tests/test5_type_mismatch.txt
-	$(TARGET) tests/test6_invalid_character.txt
-	$(TARGET) tests/test7_invalid_expression.txt
-	$(TARGET) tests/test8_recovery.txt
+	-$(TARGET) tests/test1_valid.txt
+	-$(TARGET) tests/test2_duplicate.txt
+	-$(TARGET) tests/test3_undeclared.txt
+	-$(TARGET) tests/test4_missing_semicolon.txt
+	-$(TARGET) tests/test5_type_mismatch.txt
+	-$(TARGET) tests/test6_invalid_character.txt
+	-$(TARGET) tests/test7_invalid_expression.txt
+	-$(TARGET) tests/test8_recovery.txt
+	-$(TARGET) tests/case1_valid_main.txt
+	-$(TARGET) tests/case2_lexical.txt
+	-$(TARGET) tests/case3_missing_semi.txt
+	-$(TARGET) tests/case4_undeclared.txt
+	-$(TARGET) tests/case5_multiple.txt
 
 clean:
 	-rm -f $(BUILD)/parser.cpp $(BUILD)/parser.hpp $(BUILD)/parser.h

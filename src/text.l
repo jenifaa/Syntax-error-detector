@@ -9,9 +9,30 @@
 #include "error.h"
 #include "parser.hpp"
 
-/* Flex 2.5.x may still declare these; silence unused-function warnings. */
-#ifdef YY_NO_UNPUT
-#endif
+static int yycolumn = 1;
+static int real_line = 1;
+static int prev_line = 1;
+static char token_text[128];
+static char prev_text[128];
+
+static void mark_real_token(void) {
+    prev_line = real_line;
+    real_line = yylineno;
+    snprintf(prev_text, sizeof(prev_text), "%s", token_text);
+    snprintf(token_text, sizeof(token_text), "%s", yytext);
+    yylloc.first_line = yylineno;
+    yylloc.last_line = yylineno;
+    yylloc.first_column = yycolumn;
+    yylloc.last_column = yycolumn + (int)yyleng - 1;
+    if (yylloc.last_column < yylloc.first_column) yylloc.last_column = yylloc.first_column;
+    yycolumn += (int)yyleng;
+}
+
+#define TOK(token) do { mark_real_token(); return (token); } while (0)
+
+extern "C" int lexer_line(void) { return real_line < 1 ? 1 : real_line; }
+extern "C" int lexer_prev_line(void) { return prev_line < 1 ? 1 : prev_line; }
+extern "C" const char *lexer_token_text(void) { return token_text; }
 %}
 
 DIGIT    [0-9]
@@ -19,71 +40,93 @@ LETTER   [a-zA-Z_]
 
 %%
 
-"int"       { return INT; }
-"float"     { return FLOAT; }
-"print"     { return PRINT; }
+"int"       { TOK(INT); }
+"float"     { TOK(FLOAT); }
+"print"     { TOK(PRINT); }
+"if"        { TOK(IF); }
+"else"      { TOK(ELSE); }
+"while"     { TOK(WHILE); }
+"return"    { TOK(RETURN); }
 
-"//".*      { /* Ignore the rest of a single-line comment. */ }
+"//".*      { yycolumn += (int)yyleng; }
 
-[ \t\r]+    { /* Ignore spaces, tabs, and Windows CR characters. */ }
+[ \t\r]+    { yycolumn += (int)yyleng; }
 
-\n          { /* Flex updates yylineno automatically. */ }
+\n          { yycolumn = 1; }
+
+\"([^\"\\\n]|\\.)*\" {
+    yylval.expr.type = TYPE_STRING;
+    yylval.expr.is_zero = 0;
+    TOK(STRING_LITERAL);
+}
+
+\"([^\"\\\n]|\\.)* {
+    report_error(ERR_LEXICAL, yylineno, "Unterminated string", yytext);
+    TOK(INVALID);
+}
 
 {DIGIT}+"."{DIGIT}+("."{DIGIT}+)+ {
-    /* Example: 12.5.6  -> more than one decimal point */
     report_error(ERR_LEXICAL, yylineno, "Invalid numeric literal", yytext);
-    return INVALID;
+    TOK(INVALID);
 }
 
 {DIGIT}+"."{DIGIT}*{LETTER}({LETTER}|{DIGIT})* {
     report_error(ERR_LEXICAL, yylineno, "Invalid numeric literal", yytext);
-    return INVALID;
+    TOK(INVALID);
 }
 
 {DIGIT}+{LETTER}({LETTER}|{DIGIT})* {
-    /* Example: 9abc  -> digits glued to letters */
     report_error(ERR_LEXICAL, yylineno, "Invalid identifier", yytext);
-    return INVALID;
+    TOK(INVALID);
+}
+
+{DIGIT}+"." {
+    report_error(ERR_LEXICAL, yylineno, "Invalid numeric literal", yytext);
+    TOK(INVALID);
 }
 
 {DIGIT}+"."{DIGIT}+ {
     yylval.expr.type = TYPE_FLOAT;
     yylval.expr.is_zero = (atof(yytext) == 0.0) ? 1 : 0;
-    return FLOAT_LITERAL;
+    TOK(FLOAT_LITERAL);
 }
 
 {DIGIT}+ {
     yylval.expr.type = TYPE_INT;
     yylval.expr.is_zero = (atoi(yytext) == 0) ? 1 : 0;
-    return INTEGER_LITERAL;
+    TOK(INTEGER_LITERAL);
 }
 
 {LETTER}({LETTER}|{DIGIT})* {
-    yylval.text = (char *)malloc(yyleng + 1);
+    yylval.text = (char *)malloc((size_t)yyleng + 1);
     if (!yylval.text) {
         fprintf(stderr, "Memory allocation failed.\n");
         exit(1);
     }
-    strcpy(yylval.text, yytext);
-    return IDENTIFIER;
+    memcpy(yylval.text, yytext, (size_t)yyleng + 1);
+    TOK(IDENTIFIER);
 }
 
-"+"     { return '+'; }
-"-"     { return '-'; }
-"*"     { return '*'; }
-"/"     { return '/'; }
-"="     { return '='; }
-";"     { return ';'; }
-"("     { return '('; }
-")"     { return ')'; }
+"=="    { TOK(EQ); }
+"!="    { TOK(NE); }
+"<="    { TOK(LE); }
+">="    { TOK(GE); }
+"+"     { TOK('+'); }
+"-"     { TOK('-'); }
+"*"     { TOK('*'); }
+"/"     { TOK('/'); }
+"="     { TOK('='); }
+"<"     { TOK('<'); }
+">"     { TOK('>'); }
+";"     { TOK(';'); }
+"("     { TOK('('); }
+")"     { TOK(')'); }
+"{"     { TOK('{'); }
+"}"     { TOK('}'); }
 
 . {
-    /*
-     * Return INVALID so the parser can accept it inside an expression
-     * (for example: age = 20 @ 5;) without adding a second syntax error.
-     */
     report_error(ERR_LEXICAL, yylineno, "Invalid character", yytext);
-    return INVALID;
+    TOK(INVALID);
 }
 
 %%
