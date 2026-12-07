@@ -40,12 +40,20 @@ export default function Home() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/analyze", {
+      const res = await fetch("/api/analyzer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code }),
       });
-      const data = await res.json();
+      const text = await res.text();
+      let data: any;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(
+          `Server returned non-JSON (HTTP ${res.status}): ${text.slice(0, 120)}`,
+        );
+      }
       if (!res.ok) throw new Error(data.error ?? "Request failed");
       setReport(data);
     } catch (e: any) {
@@ -62,7 +70,8 @@ export default function Home() {
       <header>
         <h1 className="text-3xl font-bold">Compiler Error Detector</h1>
         <p className="text-slate-500">
-          Lexical, syntax and semantic analysis with error recovery (Flex + Bison).
+          Lexical, syntax and semantic analysis with error recovery (Flex +
+          Bison).
         </p>
       </header>
 
@@ -117,17 +126,25 @@ export default function Home() {
             {loading ? "Analyzing…" : "Analyze"}
           </button>
 
-          {error && <p className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
+          {error && (
+            <p className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>
+          )}
 
           {report && (
             <>
               <div className="grid grid-cols-4 gap-2 text-center">
-                {(["lexical", "syntax", "semantic", "total"] as const).map((k) => (
-                  <div key={k} className="rounded-lg border p-3">
-                    <div className="text-2xl font-bold">{report.counts[k]}</div>
-                    <div className="text-xs uppercase text-slate-500">{k}</div>
-                  </div>
-                ))}
+                {(["lexical", "syntax", "semantic", "total"] as const).map(
+                  (k) => (
+                    <div key={k} className="rounded-lg border p-3">
+                      <div className="text-2xl font-bold">
+                        {report.counts[k]}
+                      </div>
+                      <div className="text-xs uppercase text-slate-500">
+                        {k}
+                      </div>
+                    </div>
+                  ),
+                )}
               </div>
 
               {report.valid ? (
@@ -138,10 +155,17 @@ export default function Home() {
                 <>
                   <ul className="space-y-2">
                     {report.diagnostics.map((d, i) => (
-                      <li key={i} className={`rounded-lg border p-3 text-sm ${COLORS[d.kind]}`}>
+                      <li
+                        key={i}
+                        className={`rounded-lg border p-3 text-sm ${COLORS[d.kind]}`}
+                      >
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold uppercase">{d.kind} error</span>
-                          <span className="font-mono text-xs">line {d.line}</span>
+                          <span className="font-semibold uppercase">
+                            {d.kind} error
+                          </span>
+                          <span className="font-mono text-xs">
+                            line {d.line}
+                          </span>
                         </div>
                         <div className="mt-1">{d.description}</div>
                         {d.token && (
@@ -153,14 +177,17 @@ export default function Home() {
                     ))}
                   </ul>
                   <p className="text-xs text-slate-500">
-                    Note: a syntax error is reported where the parser notices it, which can be
-                    the line after the actual mistake (e.g. a missing semicolon).
+                    Note: a syntax error is reported where the parser notices
+                    it, which can be the line after the actual mistake (e.g. a
+                    missing semicolon).
                   </p>
                 </>
               )}
 
               <details>
-                <summary className="cursor-pointer text-sm text-slate-500">Raw report</summary>
+                <summary className="cursor-pointer text-sm text-slate-500">
+                  Raw report
+                </summary>
                 <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-100 p-3 text-xs">
                   {report.raw}
                 </pre>

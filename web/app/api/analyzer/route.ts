@@ -10,7 +10,7 @@ import path from "node:path";
 import { parseReport } from "@/lib/parseReport";
 
 
-export const runtime = "nodejs";
+
 
 const run = promisify(execFile);
 const ROOT = path.resolve(process.cwd(), ".."); // project root (web/..)

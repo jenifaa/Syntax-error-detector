@@ -1,6 +1,7 @@
 %option noyywrap
 %option yylineno
 %option never-interactive
+%x COMMENT
 
 %{
 #include <stdio.h>
@@ -49,6 +50,15 @@ LETTER   [a-zA-Z_]
 "return"    { TOK(RETURN); }
 
 "//".*      { yycolumn += (int)yyleng; }
+"/*"        { BEGIN(COMMENT); yycolumn += (int)yyleng; }
+
+<COMMENT>"*/" { BEGIN(INITIAL); yycolumn += (int)yyleng; }
+<COMMENT>\n   { yycolumn = 1; }
+<COMMENT>.    { yycolumn += (int)yyleng; }
+<COMMENT><<EOF>> {
+    report_error(ERR_LEXICAL, yylineno, "Unterminated block comment", "/*");
+    return 0;
+}
 
 [ \t\r]+    { yycolumn += (int)yyleng; }
 

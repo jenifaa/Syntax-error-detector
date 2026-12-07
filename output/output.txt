@@ -1,0 +1,15 @@
+Analyzing file: C:\Users\jefra\AppData\Local\Temp\cmp-zpTdIN\input.txt
+
+
+========================================
+       COMPILER ERROR DETECTOR
+========================================
+
+LEXICAL ERRORS   : 0
+SYNTAX ERRORS    : 0
+SEMANTIC ERRORS  : 0
+----------------------------------------
+TOTAL ERRORS     : 0
+========================================
+
+Program is valid. No errors found!
