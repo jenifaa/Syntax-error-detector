@@ -1,0 +1,16 @@
+Analyzing file: C:\Users\jefra\AppData\Local\Temp\cmp-xIBA8k\input.txt
+
+[SYNTAX ERROR] Line 2: Missing operand or invalid expression. || token: ; || fix: Put a name or a number on both sides of the operator.
+
+========================================
+       COMPILER ERROR DETECTOR
+========================================
+
+LEXICAL ERRORS   : 0
+SYNTAX ERRORS    : 1
+SEMANTIC ERRORS  : 0
+----------------------------------------
+TOTAL ERRORS     : 1
+========================================
+
+Program analysis completed with errors.

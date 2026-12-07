@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// web/app/api/analyze/route.ts
+// web/app/api/analyzer/route.ts
 import { NextResponse } from "next/server";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -9,8 +9,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseReport } from "@/lib/parseReport";
 
-
-export const runtime = "nodejs";
 
 const run = promisify(execFile);
 const ROOT = path.resolve(process.cwd(), ".."); // project root (web/..)

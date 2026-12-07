@@ -193,15 +193,14 @@ function_definition:
     ;
 
 block:
-    '{' { enter_scope(); } statements '}'
+    '{'
     {
-        leave_scope();
+        enter_scope();
     }
-    | '{' { enter_scope(); } error '}'
+    statements
+    '}'
     {
         leave_scope();
-        yyerrok;
-        parser_recovered();
     }
     ;
 
@@ -446,6 +445,20 @@ static int is_eof_message(const char *message) {
 static int syntax_line(const char *message) {
     int line = lexer_line();
     int prev = lexer_prev_line();
+    const char *token = lexer_token_text();
+
+    if (message_has(message, "unexpected") &&
+        prev > 0 && line > prev &&
+        (message_has(message, "IDENTIFIER") ||
+         message_has(message, "INT") ||
+         message_has(message, "FLOAT") ||
+         message_has(message, "PRINT") ||
+         message_has(message, "IF") ||
+         message_has(message, "WHILE") ||
+         message_has(message, "RETURN") ||
+         strcmp(token, "}") == 0)) {
+        return prev;
+    }
     if (!is_eof_message(message) &&
         message_has(message, "expecting ';'") &&
         !message_has(message, "unexpected ';'") &&
@@ -482,6 +495,16 @@ static const char *friendly_syntax(const char *message) {
     if (message_has(message, "expecting '{'")) return "Missing opening brace.";
     if (message_has(message, "expecting ';'")) return "Missing semicolon.";
     if (message_has(message, "unexpected ELSE")) return "Else without a matching if.";
+    if ((message_has(message, "unexpected IDENTIFIER") ||
+         message_has(message, "unexpected INT") ||
+         message_has(message, "unexpected FLOAT") ||
+         message_has(message, "unexpected PRINT") ||
+         message_has(message, "unexpected IF") ||
+         message_has(message, "unexpected WHILE") ||
+         message_has(message, "unexpected RETURN")) &&
+        !message_has(message, "unexpected ';'")) {
+        return "Missing semicolon.";
+    }
 
     if (strncmp(raw, "syntax error, ", 14) == 0) raw += 14;
     else if (strncmp(raw, "parse error, ", 13) == 0) raw += 13;
