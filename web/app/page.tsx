@@ -1,200 +1,260 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import { useState } from "react";
-import type { Report } from "@/lib/parseReport";
+import { ChangeEvent, useRef, useState } from "react";
+import type { Diagnostic, Report } from "@/lib/parseReport";
 
 const SAMPLES: Record<string, string> = {
-  "Valid program": `int age;
-float salary;
-age = 20;
-salary = 1500.5;
-print(age);
-print(age + 10);`,
-  "Error recovery": `int age;
-age = 10 + ;
-int marks;
-marks = 90;
-print(marks);`,
-  "Semantic errors": `int age;
-int age;
-marks = 90;
-age = 5.5;`,
-  "Invalid character": `int age;
-age = 20 @ 5;`,
+  "Valid main": `int main() {
+    int a = 10;
+    int b = 20;
+    int sum = a + b;
+    return 0;
+}`,
+  "Lexical": `int main() {
+    int a = 10;
+    @
+    return 0;
+}`,
+  "Syntax": `int main() {
+    int a = 10
+    return 0;
+}`,
+  "Semantic": `int main() {
+    int a = 10;
+    b = a + 5;
+    return 0;
+}`,
+  "Multiple": `int main() {
+    int a = 10
+    b = 20;
+    float c = "hello";
+    @
+    return 0;
+}`,
 };
 
-const COLORS = {
-  lexical: "bg-amber-100 text-amber-800 border-amber-300",
-  syntax: "bg-red-100 text-red-800 border-red-300",
-  semantic: "bg-violet-100 text-violet-800 border-violet-300",
+const EMPTY_REPORT: Report = {
+  counts: { lexical: 0, syntax: 0, semantic: 0, total: 0 },
+  diagnostics: [],
+  valid: true,
+  raw: "",
 };
+
+function Icon({ name }: { name: "code" | "upload" | "trash" | "play" | "check" | "alert" }) {
+  const paths = {
+    code: <><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M14 5l-4 14" /></>,
+    upload: <><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></>,
+    trash: <><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5" /></>,
+    play: <path d="M8 5v14l11-7z" />,
+    check: <path d="M5 12l4 4L19 6" />,
+    alert: <><path d="M12 3l10 18H2L12 3zM12 9v5M12 17v.01" /></>,
+  };
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      {paths[name]}
+    </svg>
+  );
+}
 
 export default function Home() {
-  const [code, setCode] = useState(SAMPLES["Error recovery"]);
+  const [code, setCode] = useState(SAMPLES["Valid main"]);
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
 
   async function analyze() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/analyzer", {
+      const response = await fetch("/api/analyzer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code }),
       });
-      const text = await res.text();
-      let data: any;
-      try {
-        data = JSON.parse(text);
-      } catch {
-        throw new Error(
-          `Server returned non-JSON (HTTP ${res.status}): ${text.slice(0, 120)}`,
-        );
-      }
-      if (!res.ok) throw new Error(data.error ?? "Request failed");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Analysis request failed");
       setReport(data);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Analysis failed");
     } finally {
       setLoading(false);
     }
   }
 
-  const errorLines = new Set(report?.diagnostics.map((d) => d.line));
+  async function uploadFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 200_000) {
+      setError("The selected file is too large. Maximum size: 200 KB.");
+      return;
+    }
+    setCode(await file.text());
+    setReport(null);
+    setError("");
+  }
+
+  function clearCode() {
+    setCode("");
+    setReport(null);
+    setError("");
+  }
+
+  const diagnostics = report?.diagnostics ?? EMPTY_REPORT.diagnostics;
+  const counts = report?.counts ?? EMPTY_REPORT.counts;
+  const errorLines = new Set(diagnostics.map((item) => item.line));
+
+  function categoryCard(kind: "lexical" | "syntax" | "semantic", label: string, count: number) {
+    return (
+      <article className={`stat-card ${kind}`}>
+        <div className="stat-icon"><Icon name="alert" /></div>
+        <div>
+          <span>{label}</span>
+          <strong>{count}</strong>
+        </div>
+      </article>
+    );
+  }
 
   return (
-    <main className="mx-auto max-w-6xl p-6 space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold">Compiler Error Detector</h1>
-        <p className="text-slate-500">
-          Lexical, syntax and semantic analysis with error recovery (Flex +
-          Bison).
-        </p>
-      </header>
-
-      <div className="flex flex-wrap gap-2">
-        {Object.keys(SAMPLES).map((name) => (
-          <button
-            key={name}
-            onClick={() => {
-              setCode(SAMPLES[name]);
-              setReport(null);
-              setError("");
-            }}
-            className="rounded-full border px-3 py-1 text-sm hover:bg-slate-100"
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Editor with line numbers */}
-        <section className="rounded-xl border bg-slate-950 text-slate-100 overflow-hidden">
-          <div className="flex font-mono text-sm leading-6">
-            <div className="select-none py-3 text-right text-slate-500 bg-slate-900">
-              {code.split("\n").map((_, i) => (
-                <div
-                  key={i}
-                  className={`px-3 ${errorLines.has(i + 1) ? "bg-red-900/60 text-red-300" : ""}`}
-                >
-                  {i + 1}
-                </div>
-              ))}
-            </div>
-            <textarea
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              spellCheck={false}
-              wrap="off"
-              rows={Math.max(12, code.split("\n").length)}
-              className="flex-1 resize-none bg-transparent py-3 px-3 outline-none overflow-x-auto"
-            />
+    <main className="app-shell">
+      <nav className="topbar">
+        <div className="brand">
+          <div className="brand-mark"><Icon name="code" /></div>
+          <div>
+            <strong>Syntax<span>Lab</span></strong>
+            <small>Error Detector</small>
           </div>
-        </section>
+        </div>
+        <div className="nav-status"><i /> Compiler ready</div>
+      </nav>
 
-        {/* Results */}
-        <section className="space-y-4">
-          <button
-            onClick={analyze}
-            disabled={loading}
-            className="w-full rounded-lg bg-indigo-600 py-3 font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
-          >
-            {loading ? "Analyzing…" : "Analyze"}
-          </button>
+      <div className="page-content">
+        <header className="hero">
+          <div>
+            <span className="eyebrow">C++ · Flex · Bison</span>
+            <h1>Compiler Analysis <span>Workspace</span></h1>
+            <p>Detect lexical, syntax, and semantic errors with precise line diagnostics.</p>
+          </div>
+          <div className="sample-controls" aria-label="Code samples">
+            {Object.keys(SAMPLES).map((name) => (
+              <button key={name} onClick={() => { setCode(SAMPLES[name]); setReport(null); setError(""); }}>
+                {name}
+              </button>
+            ))}
+          </div>
+        </header>
 
-          {error && (
-            <p className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>
-          )}
-
-          {report && (
-            <>
-              <div className="grid grid-cols-4 gap-2 text-center">
-                {(["lexical", "syntax", "semantic", "total"] as const).map(
-                  (k) => (
-                    <div key={k} className="rounded-lg border p-3">
-                      <div className="text-2xl font-bold">
-                        {report.counts[k]}
-                      </div>
-                      <div className="text-xs uppercase text-slate-500">
-                        {k}
-                      </div>
-                    </div>
-                  ),
-                )}
+        <section className="workspace">
+          <article className="editor-card">
+            <div className="panel-header">
+              <div className="file-tab"><span className="cpp-dot">C++</span> main.cpp</div>
+              <div className="editor-actions">
+                <input ref={fileInput} type="file" accept=".cpp,.c,.txt,.l,.y" onChange={uploadFile} hidden />
+                <button onClick={() => fileInput.current?.click()}><Icon name="upload" /> Upload</button>
+                <button onClick={clearCode}><Icon name="trash" /> Clear</button>
               </div>
+            </div>
+            <div className="editor-wrap">
+              <div className="line-numbers" aria-hidden="true">
+                {code.split("\n").map((_, index) => (
+                  <span key={index} className={errorLines.has(index + 1) ? "has-error" : ""}>{index + 1}</span>
+                ))}
+              </div>
+              <textarea
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                onScroll={(event) => {
+                  const gutter = event.currentTarget.parentElement?.querySelector(".line-numbers");
+                  if (gutter) gutter.scrollTop = event.currentTarget.scrollTop;
+                }}
+                spellCheck={false}
+                aria-label="C++ source code"
+                placeholder="// Enter C++-style code here..."
+              />
+            </div>
+            <div className="editor-footer">
+              <span>UTF-8</span><span>C++</span><span>{code.split("\n").length} lines</span>
+              <button className="analyze-button" onClick={analyze} disabled={loading}>
+                {loading ? <span className="spinner" /> : <Icon name="play" />}
+                {loading ? "Analyzing..." : "Analyze code"}
+              </button>
+            </div>
+          </article>
 
-              {report.valid ? (
-                <p className="rounded-lg bg-green-50 p-3 text-green-700">
-                  Program is valid. No errors found!
-                </p>
-              ) : (
-                <>
-                  <ul className="space-y-2">
-                    {report.diagnostics.map((d, i) => (
-                      <li
-                        key={i}
-                        className={`rounded-lg border p-3 text-sm ${COLORS[d.kind]}`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold uppercase">
-                            {d.kind} error
-                          </span>
-                          <span className="font-mono text-xs">
-                            line {d.line}
-                          </span>
-                        </div>
-                        <div className="mt-1">{d.description}</div>
-                        {d.token && (
-                          <code className="mt-1 inline-block rounded bg-white/60 px-1.5 py-0.5 text-xs">
-                            token: {d.token}
-                          </code>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="text-xs text-slate-500">
-                    Note: a syntax error is reported where the parser notices
-                    it, which can be the line after the actual mistake (e.g. a
-                    missing semicolon).
-                  </p>
-                </>
+          <aside className="results-column">
+            <div className="stats-grid">
+              {categoryCard("lexical", "Lexical", counts.lexical)}
+              {categoryCard("syntax", "Syntax", counts.syntax)}
+              {categoryCard("semantic", "Semantic", counts.semantic)}
+            </div>
+
+            <article className="summary-card">
+              <div className="summary-head">
+                <div>
+                  <span>Analysis status</span>
+                  <strong>{report ? (report.valid ? "Passed" : "Issues found") : "Ready"}</strong>
+                </div>
+                <div className={`status-ring ${report ? (report.valid ? "passed" : "failed") : ""}`}>
+                  {report ? (report.valid ? <Icon name="check" /> : counts.total) : "—"}
+                </div>
+              </div>
+              {error && <div className="request-error"><Icon name="alert" /> {error}</div>}
+              {!error && report?.valid && (
+                <div className="success-state">
+                  <div><Icon name="check" /></div>
+                  <strong>No errors found</strong>
+                  <p>The source code passed lexical, syntax, and semantic analysis.</p>
+                </div>
               )}
-
-              <details>
-                <summary className="cursor-pointer text-sm text-slate-500">
-                  Raw report
-                </summary>
-                <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-100 p-3 text-xs">
-                  {report.raw}
-                </pre>
-              </details>
-            </>
-          )}
+              {!error && report && !report.valid && (
+                <div className="diagnostics">
+                  {diagnostics.map((item: Diagnostic, index) => (
+                    <article key={`${item.kind}-${item.line}-${index}`} className={`diagnostic ${item.kind}`}>
+                      <div className="diagnostic-top">
+                        <span>{item.kind} error</span>
+                        <b>Line {item.line}</b>
+                      </div>
+                      <p>{item.description}</p>
+                      {item.token && <code>Token: {item.token}</code>}
+                      {item.suggestion && <small><strong>Fix:</strong> {item.suggestion}</small>}
+                    </article>
+                  ))}
+                </div>
+              )}
+              {!error && !report && (
+                <div className="empty-result">
+                  <div className="empty-icon"><Icon name="code" /></div>
+                  <strong>Ready for analysis</strong>
+                  <p>Run the detector to review your source code.</p>
+                </div>
+              )}
+            </article>
+          </aside>
         </section>
+
+        {report && report.diagnostics.length > 0 && (
+          <section className="error-table-card">
+            <div className="panel-header table-title">
+              <div><strong>Error report</strong><span>{counts.total} total</span></div>
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Line</th><th>Category</th><th>Description</th><th>Suggestion</th></tr></thead>
+                <tbody>
+                  {diagnostics.map((item, index) => (
+                    <tr key={`row-${index}`}>
+                      <td><span className="line-badge">{item.line}</span></td>
+                      <td><span className={`category-badge ${item.kind}`}>{item.kind}</span></td>
+                      <td>{item.description}{item.token ? <code>{item.token}</code> : null}</td>
+                      <td>{item.suggestion ?? "Review the source code near this line."}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
       </div>
     </main>
   );
